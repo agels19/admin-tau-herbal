@@ -1,0 +1,436 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // 1. Global Safety Net (Default Deny)
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // 2. Global Hardened Primitives
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerified() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isBootstrappedAdmin() {
+      return isVerified() && request.auth.token.email == 'tautekno.idn@gmail.com';
+    }
+
+    function isAdmin() {
+      return isBootstrappedAdmin() || (
+        isVerified() &&
+        exists(/databases/$(database)/documents/admins/$(request.auth.uid))
+      );
+    }
+
+    function isWorkspaceOwner(workspaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)) &&
+        get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == request.auth.uid;
+    }
+
+    function isWorkspaceMember(workspaceId) {
+      return isVerified() &&
+        exists(/databases/$(database)/documents/workspaces/$(workspaceId)/members/$(request.auth.uid));
+    }
+
+    function isWorkspaceAuthorized(workspaceId) {
+      return isWorkspaceOwner(workspaceId) || isWorkspaceMember(workspaceId) || isAdmin();
+    }
+
+    function isValidDateStr(val) {
+      return val is string && val.size() == 10 && val.matches('^\\d{4}-\\d{2}-\\d{2}$');
+    }
+
+    // 3. Entity Validation Blueprints
+    function isValidWorkspace(data) {
+      return data.keys().hasAll([
+        'ownerId', 'name', 'shopeeConnected', 'tiktokConnected',
+        'shopeeShopName', 'tiktokShopName', 'shopeeFeePct', 'tiktokFeePct',
+        'affiliateFeePct', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'ownerId', 'name', 'shopeeConnected', 'tiktokConnected',
+        'shopeeShopName', 'tiktokShopName', 'shopeeFeePct', 'tiktokFeePct',
+        'affiliateFeePct', 'createdAt', 'updatedAt'
+      ]) &&
+      isValidId(data.ownerId) &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 80 &&
+      data.shopeeConnected is bool &&
+      data.tiktokConnected is bool &&
+      data.shopeeShopName is string && data.shopeeShopName.size() <= 80 &&
+      data.tiktokShopName is string && data.tiktokShopName.size() <= 80 &&
+      data.shopeeFeePct is number && data.shopeeFeePct >= 0 && data.shopeeFeePct <= 50 &&
+      data.tiktokFeePct is number && data.tiktokFeePct >= 0 && data.tiktokFeePct <= 50 &&
+      data.affiliateFeePct is number && data.affiliateFeePct >= 0 && data.affiliateFeePct <= 50 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidProduct(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'sku', 'name', 'category',
+        'stock', 'minStock', 'costPrice', 'sellPrice',
+        'shopeeItemId', 'tiktokProductId', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'sku', 'name', 'category',
+        'stock', 'minStock', 'costPrice', 'sellPrice',
+        'shopeeItemId', 'tiktokProductId', 'createdAt', 'updatedAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 && data.sku.matches('^[A-Z0-9_\\-]+$') &&
+      data.name is string && data.name.size() >= 2 && data.name.size() <= 120 &&
+      data.category is string && data.category.size() >= 2 && data.category.size() <= 60 &&
+      data.stock is int && data.stock >= 0 && data.stock <= 10000000 &&
+      data.minStock is int && data.minStock >= 0 && data.minStock <= 1000000 &&
+      data.costPrice is number && data.costPrice >= 0 && data.costPrice <= 1000000000 &&
+      data.sellPrice is number && data.sellPrice >= 0 && data.sellPrice <= 1000000000 &&
+      data.shopeeItemId is string && data.shopeeItemId.size() <= 64 &&
+      data.tiktokProductId is string && data.tiktokProductId.size() <= 64 &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidOrder(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'orderSn', 'platform', 'customerLabel',
+        'productId', 'productName', 'sku', 'quantity', 'unitPrice', 'unitCost',
+        'grossAmount', 'platformFee', 'affiliateFee', 'voucherDiscount',
+        'shippingSubsidy', 'netRevenue', 'netProfit', 'status',
+        'stockApplied', 'source', 'orderDate', 'createdAt', 'updatedAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'orderSn', 'platform', 'customerLabel',
+        'productId', 'productName', 'sku', 'quantity', 'unitPrice', 'unitCost',
+        'grossAmount', 'platformFee', 'affiliateFee', 'voucherDiscount',
+        'shippingSubsidy', 'netRevenue', 'netProfit', 'status',
+        'stockApplied', 'source', 'orderDate', 'createdAt', 'updatedAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      data.orderSn is string && data.orderSn.size() >= 3 && data.orderSn.size() <= 64 && data.orderSn.matches('^[a-zA-Z0-9_\\-]+$') &&
+      data.platform in ['shopee', 'tiktok', 'manual'] &&
+      data.customerLabel is string && data.customerLabel.size() >= 1 && data.customerLabel.size() <= 60 &&
+      isValidId(data.productId) &&
+      data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+      data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+      data.quantity is int && data.quantity >= 1 && data.quantity <= 100000 &&
+      data.unitPrice is number && data.unitPrice >= 0 && data.unitPrice <= 1000000000 &&
+      data.unitCost is number && data.unitCost >= 0 && data.unitCost <= 1000000000 &&
+      data.grossAmount is number && data.grossAmount >= 0 && data.grossAmount <= 100000000000 &&
+      data.platformFee is number && data.platformFee >= 0 && data.platformFee <= 10000000000 &&
+      data.affiliateFee is number && data.affiliateFee >= 0 && data.affiliateFee <= 10000000000 &&
+      data.voucherDiscount is number && data.voucherDiscount >= 0 && data.voucherDiscount <= 10000000000 &&
+      data.shippingSubsidy is number && data.shippingSubsidy >= 0 && data.shippingSubsidy <= 10000000000 &&
+      data.netRevenue is number && data.netRevenue >= -10000000000 && data.netRevenue <= 100000000000 &&
+      data.netProfit is number && data.netProfit >= -100000000000 && data.netProfit <= 100000000000 &&
+      data.status in ['pending', 'processing', 'shipped', 'completed', 'cancelled', 'returned'] &&
+      data.stockApplied is bool &&
+      data.source in ['manual', 'webhook_sim', 'csv_import'] &&
+      isValidDateStr(data.orderDate) &&
+      data.createdAt is timestamp &&
+      data.updatedAt is timestamp;
+    }
+
+    function isValidStockMovement(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'productId', 'sku', 'productName',
+        'type', 'platform', 'delta', 'stockBefore', 'stockAfter',
+        'refOrderSn', 'note', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'productId', 'sku', 'productName',
+        'type', 'platform', 'delta', 'stockBefore', 'stockAfter',
+        'refOrderSn', 'note', 'createdAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      isValidId(data.productId) &&
+      data.sku is string && data.sku.size() >= 2 && data.sku.size() <= 40 &&
+      data.productName is string && data.productName.size() >= 1 && data.productName.size() <= 120 &&
+      data.type in ['order_in', 'order_cancelled', 'order_returned', 'restock', 'adjustment'] &&
+      data.platform in ['shopee', 'tiktok', 'manual', 'warehouse'] &&
+      data.delta is int && data.delta >= -1000000 && data.delta <= 1000000 &&
+      data.stockBefore is int && data.stockBefore >= 0 && data.stockBefore <= 10000000 &&
+      data.stockAfter is int && data.stockAfter >= 0 && data.stockAfter <= 10000000 &&
+      data.refOrderSn is string && data.refOrderSn.size() <= 64 &&
+      data.note is string && data.note.size() <= 180 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidExpense(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'category', 'title', 'amount', 'expenseDate', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'category', 'title', 'amount', 'expenseDate', 'createdAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      data.category in ['ads_shopee', 'ads_tiktok', 'packing', 'operational', 'other'] &&
+      data.title is string && data.title.size() >= 2 && data.title.size() <= 120 &&
+      data.amount is number && data.amount >= 0 && data.amount <= 10000000000 &&
+      isValidDateStr(data.expenseDate) &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidIntegrationLog(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'platform', 'eventType', 'status', 'summary', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'platform', 'eventType', 'status', 'summary', 'createdAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      data.platform in ['shopee', 'tiktok', 'system'] &&
+      data.eventType in ['order_webhook', 'stock_sync', 'token_refresh', 'csv_import'] &&
+      data.status in ['success', 'warning', 'error'] &&
+      data.summary is string && data.summary.size() >= 2 && data.summary.size() <= 240 &&
+      data.createdAt is timestamp;
+    }
+
+    function isValidMember(data, workspaceId) {
+      return data.keys().hasAll([
+        'workspaceId', 'ownerId', 'role', 'displayName', 'createdAt'
+      ]) && data.keys().hasOnly([
+        'workspaceId', 'ownerId', 'role', 'displayName', 'createdAt'
+      ]) &&
+      data.workspaceId == workspaceId &&
+      isValidId(data.ownerId) &&
+      data.role in ['owner', 'admin'] &&
+      data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 80 &&
+      data.createdAt is timestamp;
+    }
+
+    // 4. Connection check document
+    match /test/connection {
+      allow get: if isSignedIn();
+    }
+
+    // 5. Admins registry (no self-assignment)
+    match /admins/{uid} {
+      allow get: if isSignedIn() && isValidId(uid) && (request.auth.uid == uid || isAdmin());
+      allow create, update, delete: if isAdmin() && isValidId(uid);
+    }
+
+    // 6. Workspaces root collection
+    match /workspaces/{workspaceId} {
+      allow get: if isVerified() && isValidId(workspaceId) && (
+        existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+      );
+      allow list: if isVerified() && (
+        resource.data.ownerId == request.auth.uid || isAdmin()
+      );
+      allow create: if isVerified() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        incoming().ownerId == request.auth.uid &&
+        incoming().createdAt == request.time &&
+        incoming().updatedAt == request.time;
+      allow update: if isVerified() &&
+        isValidId(workspaceId) &&
+        isValidWorkspace(incoming()) &&
+        (existing().ownerId == request.auth.uid || isAdmin()) &&
+        incoming().ownerId == existing().ownerId &&
+        incoming().createdAt == existing().createdAt &&
+        incoming().updatedAt == request.time &&
+        incoming().diff(existing()).affectedKeys().hasOnly([
+          'name', 'shopeeConnected', 'tiktokConnected',
+          'shopeeShopName', 'tiktokShopName', 'shopeeFeePct',
+          'tiktokFeePct', 'affiliateFeePct', 'updatedAt'
+        ]);
+      allow delete: if isVerified() && isValidId(workspaceId) && (
+        existing().ownerId == request.auth.uid || isAdmin()
+      );
+
+      // 7. Products & Real-Time Stock
+      match /products/{productId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(productId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(productId) &&
+          isValidProduct(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(productId) &&
+          isValidProduct(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'sku', 'name', 'category', 'stock', 'minStock',
+              'costPrice', 'sellPrice', 'shopeeItemId', 'tiktokProductId', 'updatedAt'
+            ]) ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['stock', 'updatedAt'])
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(productId) && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+
+      // 8. Orders (Unified Shopee, TikTok Shop, Manual)
+      match /orders/{orderId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(orderId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/products/$(incoming().productId)) &&
+          incoming().createdAt == request.time &&
+          incoming().updatedAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(orderId) &&
+          isValidOrder(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().orderSn == existing().orderSn &&
+          incoming().platform == existing().platform &&
+          incoming().productId == existing().productId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().updatedAt == request.time && (
+            isAdmin() ||
+            (
+              !(existing().status in ['cancelled', 'returned']) &&
+              incoming().diff(existing()).affectedKeys().hasOnly(['status', 'stockApplied', 'updatedAt'])
+            )
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(orderId) && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+
+      // 9. Stock Movements Audit Ledger
+      match /stockMovements/{movementId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(movementId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(movementId) &&
+          isValidStockMovement(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          exists(/databases/$(database)/documents/workspaces/$(workspaceId)/products/$(incoming().productId)) &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(workspaceId) && isValidId(movementId);
+      }
+
+      // 10. Operational Expenses (for P&L Report)
+      match /expenses/{expenseId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(expenseId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(expenseId) &&
+          isValidExpense(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          incoming().createdAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(expenseId) &&
+          isValidExpense(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt && (
+            isAdmin() ||
+            incoming().diff(existing()).affectedKeys().hasOnly(['category', 'title', 'amount', 'expenseDate'])
+          );
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(expenseId) && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+
+      // 11. Integration Sync Logs
+      match /integrationLogs/{logId} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(logId) && (
+          existing().ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isWorkspaceMember(workspaceId) || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(logId) &&
+          isValidIntegrationLog(incoming(), workspaceId) &&
+          isWorkspaceAuthorized(workspaceId) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          incoming().createdAt == request.time;
+        allow update: if false;
+        allow delete: if isAdmin() && isValidId(workspaceId) && isValidId(logId);
+      }
+
+      // 12. Workspace Members (Team RBAC)
+      match /members/{memberUid} {
+        allow get: if isVerified() && isValidId(workspaceId) && isValidId(memberUid) && (
+          existing().ownerId == request.auth.uid || request.auth.uid == memberUid || isAdmin()
+        );
+        allow list: if isVerified() && (
+          resource.data.ownerId == request.auth.uid || isAdmin()
+        );
+        allow create: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), workspaceId) &&
+          (isWorkspaceOwner(workspaceId) || isAdmin()) &&
+          incoming().ownerId == get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId &&
+          incoming().createdAt == request.time;
+        allow update: if isVerified() &&
+          isValidId(workspaceId) &&
+          isValidId(memberUid) &&
+          isValidMember(incoming(), workspaceId) &&
+          (existing().ownerId == request.auth.uid || isAdmin()) &&
+          incoming().workspaceId == existing().workspaceId &&
+          incoming().ownerId == existing().ownerId &&
+          incoming().createdAt == existing().createdAt &&
+          incoming().diff(existing()).affectedKeys().hasOnly(['role', 'displayName']);
+        allow delete: if isVerified() && isValidId(workspaceId) && isValidId(memberUid) && (
+          existing().ownerId == request.auth.uid || isAdmin()
+        );
+      }
+    }
+  }
+}

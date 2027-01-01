@@ -1,0 +1,505 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Ruang kerja toko terpadu Shopee dan TikTok Shop milik seller.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 80
+        },
+        "shopeeConnected": {
+          "type": "boolean"
+        },
+        "tiktokConnected": {
+          "type": "boolean"
+        },
+        "shopeeShopName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "tiktokShopName": {
+          "type": "string",
+          "maxLength": 80
+        },
+        "shopeeFeePct": {
+          "type": "number"
+        },
+        "tiktokFeePct": {
+          "type": "number"
+        },
+        "affiliateFeePct": {
+          "type": "number"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "ownerId",
+        "name",
+        "shopeeConnected",
+        "tiktokConnected",
+        "shopeeShopName",
+        "tiktokShopName",
+        "shopeeFeePct",
+        "tiktokFeePct",
+        "affiliateFeePct",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Product": {
+      "title": "Product",
+      "description": "Master SKU produk beserta stok real-time, HPP, harga jual, dan mapping ID marketplace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40,
+          "pattern": "^[A-Z0-9_\\-]+$"
+        },
+        "name": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "category": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 60
+        },
+        "stock": {
+          "type": "integer"
+        },
+        "minStock": {
+          "type": "integer"
+        },
+        "costPrice": {
+          "type": "number"
+        },
+        "sellPrice": {
+          "type": "number"
+        },
+        "shopeeItemId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "tiktokProductId": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "sku",
+        "name",
+        "category",
+        "stock",
+        "minStock",
+        "costPrice",
+        "sellPrice",
+        "shopeeItemId",
+        "tiktokProductId",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "Order": {
+      "title": "Order",
+      "description": "Data pesanan masuk dari Shopee, TikTok Shop, atau input manual lengkap dengan potongan dan profit bersih.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "orderSn": {
+          "type": "string",
+          "minLength": 3,
+          "maxLength": 64,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["shopee", "tiktok", "manual"]
+        },
+        "customerLabel": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 60
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "quantity": {
+          "type": "integer"
+        },
+        "unitPrice": {
+          "type": "number"
+        },
+        "unitCost": {
+          "type": "number"
+        },
+        "grossAmount": {
+          "type": "number"
+        },
+        "platformFee": {
+          "type": "number"
+        },
+        "affiliateFee": {
+          "type": "number"
+        },
+        "voucherDiscount": {
+          "type": "number"
+        },
+        "shippingSubsidy": {
+          "type": "number"
+        },
+        "netRevenue": {
+          "type": "number"
+        },
+        "netProfit": {
+          "type": "number"
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "processing", "shipped", "completed", "cancelled", "returned"]
+        },
+        "stockApplied": {
+          "type": "boolean"
+        },
+        "source": {
+          "type": "string",
+          "enum": ["manual", "webhook_sim", "csv_import"]
+        },
+        "orderDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "orderSn",
+        "platform",
+        "customerLabel",
+        "productId",
+        "productName",
+        "sku",
+        "quantity",
+        "unitPrice",
+        "unitCost",
+        "grossAmount",
+        "platformFee",
+        "affiliateFee",
+        "voucherDiscount",
+        "shippingSubsidy",
+        "netRevenue",
+        "netProfit",
+        "status",
+        "stockApplied",
+        "source",
+        "orderDate",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "StockMovement": {
+      "title": "StockMovement",
+      "description": "Riwayat audit pergerakan stok real-time per SKU.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "productId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "sku": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 40
+        },
+        "productName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "type": {
+          "type": "string",
+          "enum": ["order_in", "order_cancelled", "order_returned", "restock", "adjustment"]
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["shopee", "tiktok", "manual", "warehouse"]
+        },
+        "delta": {
+          "type": "integer"
+        },
+        "stockBefore": {
+          "type": "integer"
+        },
+        "stockAfter": {
+          "type": "integer"
+        },
+        "refOrderSn": {
+          "type": "string",
+          "maxLength": 64
+        },
+        "note": {
+          "type": "string",
+          "maxLength": 180
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "productId",
+        "sku",
+        "productName",
+        "type",
+        "platform",
+        "delta",
+        "stockBefore",
+        "stockAfter",
+        "refOrderSn",
+        "note",
+        "createdAt"
+      ]
+    },
+    "Expense": {
+      "title": "Expense",
+      "description": "Biaya operasional dan iklan untuk perhitungan laporan laba rugi bersih.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "category": {
+          "type": "string",
+          "enum": ["ads_shopee", "ads_tiktok", "packing", "operational", "other"]
+        },
+        "title": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 120
+        },
+        "amount": {
+          "type": "number"
+        },
+        "expenseDate": {
+          "type": "string",
+          "maxLength": 10,
+          "pattern": "^\\d{4}-\\d{2}-\\d{2}$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "category",
+        "title",
+        "amount",
+        "expenseDate",
+        "createdAt"
+      ]
+    },
+    "IntegrationLog": {
+      "title": "IntegrationLog",
+      "description": "Catatan event sinkronisasi webhook API Shopee dan TikTok Shop.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "platform": {
+          "type": "string",
+          "enum": ["shopee", "tiktok", "system"]
+        },
+        "eventType": {
+          "type": "string",
+          "enum": ["order_webhook", "stock_sync", "token_refresh", "csv_import"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["success", "warning", "error"]
+        },
+        "summary": {
+          "type": "string",
+          "minLength": 2,
+          "maxLength": 240
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "platform",
+        "eventType",
+        "status",
+        "summary",
+        "createdAt"
+      ]
+    },
+    "Member": {
+      "title": "Member",
+      "description": "Anggota tim admin yang diberi akses oleh owner ke workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "role": {
+          "type": "string",
+          "enum": ["owner", "admin"]
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "role",
+        "displayName",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Workspace toko utama milik user."
+    },
+    "/workspaces/{workspaceId}/products/{productId}": {
+      "schema": { "$ref": "#/entities/Product" },
+      "description": "Master produk, HPP, dan stok real-time lintas platform."
+    },
+    "/workspaces/{workspaceId}/orders/{orderId}": {
+      "schema": { "$ref": "#/entities/Order" },
+      "description": "Pesanan masuk dari Shopee, TikTok Shop, dan manual."
+    },
+    "/workspaces/{workspaceId}/stockMovements/{movementId}": {
+      "schema": { "$ref": "#/entities/StockMovement" },
+      "description": "Log audit otomatis pergerakan stok."
+    },
+    "/workspaces/{workspaceId}/expenses/{expenseId}": {
+      "schema": { "$ref": "#/entities/Expense" },
+      "description": "Catatan biaya iklan dan operasional toko."
+    },
+    "/workspaces/{workspaceId}/integrationLogs/{logId}": {
+      "schema": { "$ref": "#/entities/IntegrationLog" },
+      "description": "Riwayat sinkronisasi API dan webhook."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/Member" },
+      "description": "Daftar anggota tim dengan akses ke workspace."
+    }
+  }
+}

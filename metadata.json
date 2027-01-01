@@ -1,0 +1,6 @@
+{
+  "name": "NiagaSync",
+  "description": "Aplikasi admin penjualan Shopee dan TikTok Shop dengan manajemen stok real-time, laporan keuangan otomatis, dan rancangan sistem integrasi API terpadu.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
